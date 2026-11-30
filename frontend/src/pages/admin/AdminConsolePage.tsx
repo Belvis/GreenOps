@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ShieldCheck, Users, Activity, Sliders, Save, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { ShieldCheck, Users, Activity, Sliders, Save, AlertCircle, CheckCircle2, RefreshCw } from 'lucide-react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/Badges';
@@ -42,6 +42,17 @@ export function AdminConsolePage() {
   const [editedValues, setEditedValues] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [lastQuotaRefresh, setLastQuotaRefresh] = useState<Date | null>(null);
+
+  const refreshQuotas = async () => {
+    try {
+      const qData = await apiRequest<ApiQuota[]>('/admin/quotas');
+      setQuotas(qData || []);
+      setLastQuotaRefresh(new Date());
+    } catch {
+      // Conserver le dernier état affiché en cas d'erreur transitoire de polling
+    }
+  };
 
   const loadAdminData = async () => {
     setLoading(true);
@@ -53,6 +64,7 @@ export function AdminConsolePage() {
       ]);
       setUsers(uData || []);
       setQuotas(qData || []);
+      setLastQuotaRefresh(new Date());
       setCoefficients(cData || []);
 
       const initialEdits: Record<string, string> = {};
@@ -71,7 +83,11 @@ export function AdminConsolePage() {
   };
 
   useEffect(() => {
-    loadAdminData();
+    void loadAdminData();
+    const intervalId = window.setInterval(() => {
+      void refreshQuotas();
+    }, 5000);
+    return () => window.clearInterval(intervalId);
   }, []);
 
   const handleRoleChange = async (userId: number, newRole: UserRole) => {
@@ -128,10 +144,6 @@ export function AdminConsolePage() {
   return (
     <div className="space-y-8">
       <div>
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 mb-2">
-          <ShieldCheck size={14} />
-          Module 0 — Gouvernance SaaS & RBAC
-        </div>
         <h1 className="text-2xl font-bold tracking-tight">Console Super-Administrateur</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
           Attribution des rôles applicatifs, supervision des quotas d'API tierces et calibration des facteurs carbone.
@@ -153,11 +165,22 @@ export function AdminConsolePage() {
 
       {/* SECTION 1 : QUOTAS DES APIS EXTERNES */}
       <div className="space-y-3">
-        <h2 className="text-base font-bold flex items-center gap-2">
-          <Activity size={18} className="text-emerald-600" />
-          Supervision des Quotas d'API Externes
-        </h2>
-        <div className="grid sm:grid-cols-3 gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold flex items-center gap-2">
+            <Activity size={18} className="text-emerald-600" />
+            Supervision des Quotas d'API Externes
+          </h2>
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400 font-medium">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              Temps réel{lastQuotaRefresh ? ` • màj ${lastQuotaRefresh.toLocaleTimeString('fr-FR')}` : ''}
+            </span>
+            <Button size="sm" variant="secondary" onClick={() => void refreshQuotas()}>
+              <RefreshCw size={13} /> Actualiser
+            </Button>
+          </div>
+        </div>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {quotas.length === 0 && !loading ? (
             <Card className="p-5 sm:col-span-3 text-xs text-slate-500">
               Aucune métrique de quota remontée par le serveur pour le moment.

@@ -1,5 +1,6 @@
 package com.greenops.gitanalyzer.service;
 
+import com.greenops.admin.ApiUsageTracker;
 import com.greenops.gitanalyzer.dto.*;
 import com.greenops.gitanalyzer.entity.CiPipelineRun;
 import com.greenops.gitanalyzer.entity.GitRepository;
@@ -8,6 +9,7 @@ import com.greenops.gitanalyzer.parser.ParsedGitUrl;
 import com.greenops.gitanalyzer.repository.GitRepositoryJpaRepository;
 import com.greenops.gitanalyzer.strategy.GitProviderStrategy;
 import com.greenops.gitanalyzer.strategy.GitStrategyFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +24,7 @@ public class GitAnalyzerService {
     private final GitStrategyFactory strategyFactory;
     private final CiCarbonCalculatorService calculatorService;
     private final GitRepositoryJpaRepository repositoryJpa;
+    private ApiUsageTracker apiUsageTracker;
 
     public GitAnalyzerService(GitUrlParser urlParser,
                               GitStrategyFactory strategyFactory,
@@ -33,20 +36,38 @@ public class GitAnalyzerService {
         this.repositoryJpa = repositoryJpa;
     }
 
+    @Autowired(required = false)
+    public void setApiUsageTracker(ApiUsageTracker apiUsageTracker) {
+        this.apiUsageTracker = apiUsageTracker;
+    }
+
     @Transactional
     public GitAnalysisResultDto analyzePublicRepository(String repositoryUrl) {
+        return analyzePublicRepository(repositoryUrl, null);
+    }
+
+    @Transactional
+    public GitAnalysisResultDto analyzePublicRepository(String repositoryUrl, Long userId) {
         ParsedGitUrl parsedUrl = urlParser.parse(repositoryUrl);
         GitProviderStrategy strategy = strategyFactory.getStrategy(parsedUrl.provider());
+        if (apiUsageTracker != null) {
+            apiUsageTracker.recordCall(ApiUsageTracker.PROVIDER_GIT);
+        }
         List<CiRunRawData> rawRuns = strategy.fetchRecentPipelineRuns(parsedUrl);
         GitAnalysisResultDto result = calculatorService.evaluateRepository(parsedUrl, rawRuns);
 
-        persistAnalysis(result);
+        if (userId != null) {
+            persistAnalysis(result, userId);
+        }
         return result;
     }
 
     @Transactional(readOnly = true)
-    public List<GitHistoryItemDto> getAnalysisHistory() {
-        return repositoryJpa.findAllByOrderByLastAnalyzedAtDesc().stream()
+    public List<GitHistoryItemDto> getAnalysisHistory(Long userId) {
+        List<GitRepository> repos = userId != null
+                ? repositoryJpa.findByUserIdOrderByLastAnalyzedAtDesc(userId)
+                : repositoryJpa.findAllByOrderByLastAnalyzedAtDesc();
+        return repos.stream()
                 .map(repo -> new GitHistoryItemDto(
                         repo.getId(),
                         repo.getProvider(),
@@ -63,10 +84,11 @@ public class GitAnalyzerService {
                 .toList();
     }
 
-    private void persistAnalysis(GitAnalysisResultDto result) {
-        GitRepository entity = repositoryJpa.findByNormalizedUrl(result.normalizedUrl())
+    private void persistAnalysis(GitAnalysisResultDto result, Long userId) {
+        GitRepository entity = repositoryJpa.findByUserIdAndNormalizedUrl(userId, result.normalizedUrl())
                 .orElseGet(GitRepository::new);
 
+        entity.setUserId(userId);
         entity.setProvider(result.provider());
         entity.setOwner(result.owner());
         entity.setRepoName(result.repo());

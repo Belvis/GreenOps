@@ -1,4 +1,3 @@
-
 package com.greenops.monitoring;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -15,7 +14,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.mail.javamail.JavaMailSender;
+
+import com.greenops.auth.ApiException;
 
 @ExtendWith(MockitoExtension.class)
 class EmailNotificationServiceTest {
@@ -87,12 +89,12 @@ class EmailNotificationServiceTest {
 
         when(mailSender.createMimeMessage()).thenReturn(brokenMessage);
 
-        IllegalStateException exception = assertThrows(
-                IllegalStateException.class,
+        ApiException exception = assertThrows(
+                ApiException.class,
                 () -> service.sendTestEmail("user@greenops.fr")
         );
 
-        assertTrue(exception.getMessage().contains("user@greenops.fr"));
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exception.getStatus());
         verify(mailSender, never()).send(any(MimeMessage.class));
     }
 }

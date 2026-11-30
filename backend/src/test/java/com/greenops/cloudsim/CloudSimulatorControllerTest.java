@@ -76,7 +76,8 @@ class CloudSimulatorControllerTest {
         CloudSimulatorController controller = new CloudSimulatorController(
                 null,
                 emptyRegionRepository(),
-                inMemorySimulationRepository(store)
+                inMemorySimulationRepository(store),
+                null
         );
 
         ResponseEntity<CloudSimulation> created1 = controller.saveFavorite(
@@ -107,7 +108,8 @@ class CloudSimulatorControllerTest {
         CloudSimulatorController controller = new CloudSimulatorController(
                 null,
                 emptyRegionRepository(),
-                inMemorySimulationRepository(store)
+                inMemorySimulationRepository(store),
+                null
         );
 
         ResponseEntity<CloudSimulation> created = controller.saveFavorite(
@@ -126,7 +128,8 @@ class CloudSimulatorControllerTest {
         CloudSimulatorController controller = new CloudSimulatorController(
                 null,
                 emptyRegionRepository(),
-                inMemorySimulationRepository(store)
+                inMemorySimulationRepository(store),
+                null
         );
 
         assertThrows(

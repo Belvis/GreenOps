@@ -21,7 +21,9 @@ interface AppContextType {
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [darkMode, setDarkMode] = useState(false);
+  const [darkMode, setDarkMode] = useState<boolean>(
+    () => localStorage.getItem('greenops_dark_mode') === 'true'
+  );
   const [token, setToken] = useState<string | null>(() => localStorage.getItem('greenops_token'));
   const [user, setUser] = useState<StoredUser | null>(() => {
     const raw = localStorage.getItem('greenops_user');
@@ -30,6 +32,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
+    localStorage.setItem('greenops_dark_mode', String(darkMode));
   }, [darkMode]);
 
   const login = (newToken: string, email: string, role: UserRole) => {

@@ -34,7 +34,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/webaudit/**", "/api/web-audit/**").hasRole("USER")
                 .requestMatchers("/api/git/**").hasRole("DEV")
-                .requestMatchers("/api/cloud/**").hasRole("INFRA")
+                .requestMatchers("/api/cloud/**").hasAnyRole("INFRA", "RSE", "ADMIN")
+                .requestMatchers("/api/monitoring/**", "/api/notifications/**").hasAnyRole("DEV", "INFRA", "RSE", "ADMIN")
                 .anyRequest().authenticated())
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();

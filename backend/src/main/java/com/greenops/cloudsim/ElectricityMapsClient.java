@@ -2,6 +2,7 @@ package com.greenops.cloudsim;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.greenops.admin.ApiUsageTracker;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -23,6 +24,7 @@ public class ElectricityMapsClient {
     private final ObjectMapper objectMapper;
     private final String apiKey;
     private final String baseUrl;
+    private ApiUsageTracker apiUsageTracker;
 
     @Autowired
     public ElectricityMapsClient(
@@ -48,6 +50,11 @@ public class ElectricityMapsClient {
         this.baseUrl = baseUrl;
     }
 
+    @Autowired(required = false)
+    public void setApiUsageTracker(ApiUsageTracker apiUsageTracker) {
+        this.apiUsageTracker = apiUsageTracker;
+    }
+
     public boolean isConfigured() {
         return !apiKey.isEmpty();
     }
@@ -58,6 +65,9 @@ public class ElectricityMapsClient {
         }
         if (apiKey.isEmpty()) {
             throw new IllegalStateException("Electricity Maps API key is not configured");
+        }
+        if (apiUsageTracker != null) {
+            apiUsageTracker.recordCall(ApiUsageTracker.PROVIDER_ELECTRICITY_MAPS);
         }
 
         String encodedZone = URLEncoder.encode(zoneCode.trim(), StandardCharsets.UTF_8);

@@ -1,9 +1,11 @@
 package com.greenops.cloudsim;
 
+import com.greenops.auth.User;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,15 +22,25 @@ public class CloudSimulatorController {
     private final RgpdOptimizationService optimizationService;
     private final CloudRegionRepository regionRepository;
     private final CloudSimulationRepository simulationRepository;
+    private final HostingLocationDetectorService hostingDetectorService;
 
     public CloudSimulatorController(
             RgpdOptimizationService optimizationService,
             CloudRegionRepository regionRepository,
-            CloudSimulationRepository simulationRepository
+            CloudSimulationRepository simulationRepository,
+            HostingLocationDetectorService hostingDetectorService
     ) {
         this.optimizationService = optimizationService;
         this.regionRepository = regionRepository;
         this.simulationRepository = simulationRepository;
+        this.hostingDetectorService = hostingDetectorService;
+    }
+
+    @GetMapping("/detect-hosting")
+    public ResponseEntity<HostingDetectionResult> detectHosting(
+            @RequestParam(name = "url") String url
+    ) {
+        return ResponseEntity.ok(hostingDetectorService.detect(url));
     }
 
     @PostMapping("/simulate")
@@ -56,25 +68,36 @@ public class CloudSimulatorController {
 
     @GetMapping("/favorites")
     public ResponseEntity<List<CloudSimulation>> getFavorites(
+            @AuthenticationPrincipal User user,
             @RequestParam(name = "userId", required = false) Long userId
     ) {
-        List<CloudSimulation> favorites = userId != null
-                ? simulationRepository.findByFavoriteTrueAndUserId(userId)
+        Long effectiveUserId = user != null ? user.getId() : userId;
+        List<CloudSimulation> favorites = effectiveUserId != null
+                ? simulationRepository.findByFavoriteTrueAndUserId(effectiveUserId)
                 : simulationRepository.findByFavoriteTrue();
         return ResponseEntity.ok(favorites);
     }
 
+    public ResponseEntity<List<CloudSimulation>> getFavorites(Long userId) {
+        return getFavorites(null, userId);
+    }
+
     @PostMapping("/favorites")
-    public ResponseEntity<CloudSimulation> saveFavorite(@RequestBody SaveFavoriteRequest request) {
+    public ResponseEntity<CloudSimulation> saveFavorite(
+            @AuthenticationPrincipal User user,
+            @RequestBody SaveFavoriteRequest request
+    ) {
         validateFavoriteRequest(request);
 
         String resolvedName = (request.name() == null || request.name().isBlank())
                 ? "Simulation " + request.vcpu() + "vCPU / " + request.ramGb() + "Go"
                 : request.name().trim();
 
+        Long effectiveUserId = user != null ? user.getId() : request.userId();
+
         CloudSimulation entity = new CloudSimulation(
                 null,
-                request.userId(),
+                effectiveUserId,
                 resolvedName,
                 request.vcpu(),
                 request.ramGb(),
@@ -89,13 +112,36 @@ public class CloudSimulatorController {
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
+    public ResponseEntity<CloudSimulation> saveFavorite(SaveFavoriteRequest request) {
+        return saveFavorite(null, request);
+    }
+
     @DeleteMapping("/favorites/{id}")
-    public ResponseEntity<Void> deleteFavorite(@PathVariable("id") Long id) {
+    public ResponseEntity<Void> deleteFavorite(
+            @AuthenticationPrincipal User user,
+            @PathVariable("id") Long id
+    ) {
+        if (user != null) {
+            var existingOpt = simulationRepository.findById(id);
+            if (existingOpt.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+            CloudSimulation existing = existingOpt.get();
+            if (existing.getUserId() != null && !existing.getUserId().equals(user.getId())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            }
+            simulationRepository.deleteById(id);
+            return ResponseEntity.noContent().build();
+        }
         if (!simulationRepository.existsById(id)) {
             return ResponseEntity.notFound().build();
         }
         simulationRepository.deleteById(id);
         return ResponseEntity.noContent().build();
+    }
+
+    public ResponseEntity<Void> deleteFavorite(Long id) {
+        return deleteFavorite(null, id);
     }
 
     private static void validateFavoriteRequest(SaveFavoriteRequest request) {

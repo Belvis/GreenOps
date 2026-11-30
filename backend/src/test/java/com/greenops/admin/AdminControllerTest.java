@@ -82,4 +82,25 @@ class AdminControllerTest {
         ResponseEntity<?> resp = controller.updateCoefficient("DEFAULT_PUE", Map.of("paramValue", -1.5));
         assertEquals(HttpStatus.BAD_REQUEST, resp.getStatusCode());
     }
+
+    @Test
+    void shouldReportRealTimeTrackedApiQuotas() {
+        UserRepository userRepo = Mockito.mock(UserRepository.class);
+        SystemCoefficientRepository coefRepo = Mockito.mock(SystemCoefficientRepository.class);
+        ApiUsageTracker tracker = new ApiUsageTracker();
+        tracker.recordCall(ApiUsageTracker.PROVIDER_GIT);
+        tracker.recordCall(ApiUsageTracker.PROVIDER_GIT);
+        tracker.recordCall(ApiUsageTracker.PROVIDER_RIPE);
+
+        AdminController controller = new AdminController(userRepo, coefRepo, tracker);
+        List<?> quotas = controller.getApiQuotas();
+
+        assertEquals(4, quotas.size());
+        Map<?, ?> gitQuota = quotas.stream()
+                .map(q -> (Map<?, ?>) q)
+                .filter(m -> ApiUsageTracker.PROVIDER_GIT.equals(m.get("provider")))
+                .findFirst()
+                .orElseThrow();
+        assertEquals(2, gitQuota.get("usedToday"));
+    }
 }

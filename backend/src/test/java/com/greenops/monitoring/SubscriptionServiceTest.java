@@ -164,4 +164,23 @@ class SubscriptionServiceTest {
 
         verify(repository).delete(s);
     }
+
+    @Test
+    void createRejectsInvalidWebUrl() {
+        ApiException ex = assertThrows(ApiException.class, () -> service.create(7L,
+                new SubscriptionRequest(TargetType.WEB, "not-a-url", null, 10.0)));
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void createRejectsDuplicateSubscription() {
+        when(repository.existsByUserIdAndTargetTypeAndTargetId(7L, TargetType.WEB, "https://exemple.fr"))
+                .thenReturn(true);
+
+        ApiException ex = assertThrows(ApiException.class, () -> service.create(7L,
+                new SubscriptionRequest(TargetType.WEB, " https://exemple.fr ", null, 10.0)));
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+        verify(repository, never()).save(any());
+    }
 }

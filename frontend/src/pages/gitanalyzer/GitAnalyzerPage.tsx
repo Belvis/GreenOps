@@ -12,6 +12,10 @@ import {
   History,
   Server
 } from 'lucide-react';
+import { Download, Star } from 'lucide-react';
+import { Card } from '../../components/ui/Card';
+import { Button } from '../../components/ui/Button';
+import { apiClient } from '../../api/apiClient';
 
 interface CiRunEnriched {
   externalRunId: string;
@@ -53,10 +57,8 @@ interface GitHistoryItem {
   recommendations: string[];
 }
 
-const API_BASE = 'http://localhost:8080/api/git';
-
 export const GitAnalyzerPage: React.FC = () => {
-  const { recordSearch, toggleFavorite, downloadItem, items } = useUserActivity();
+  const { recordSearch, toggleFavorite, downloadItem, consumeRestore, items } = useUserActivity();
   const [lastGitId, setLastGitId] = useState<string | null>(null);
   const [repoUrl, setRepoUrl] = useState('https://github.com/spring-projects/spring-boot');
   const [loading, setLoading] = useState(false);
@@ -66,11 +68,8 @@ export const GitAnalyzerPage: React.FC = () => {
 
   const fetchHistory = async () => {
     try {
-      const res = await fetch(`${API_BASE}/history`);
-      if (res.ok) {
-        const data: GitHistoryItem[] = await res.json();
-        setHistory(data);
-      }
+      const data = await apiClient.get<GitHistoryItem[]>('/git/history');
+      setHistory(data);
     } catch {
       // Silencieux si le backend n'est pas encore démarré
     }
@@ -80,33 +79,41 @@ export const GitAnalyzerPage: React.FC = () => {
     fetchHistory();
   }, []);
 
+  useEffect(() => {
+    const restored = consumeRestore('GIT_CI');
+    if (!restored) {
+      return;
+    }
+
+    const payload = restored.payload as
+      | GitAnalysisResult
+      | { repoUrl?: string; result?: GitAnalysisResult }
+      | null;
+
+    if (payload && 'runs' in payload) {
+      setRepoUrl(payload.normalizedUrl || payload.owner + '/' + payload.repo);
+      setResult(payload);
+    } else if (payload && 'result' in payload) {
+      setRepoUrl(payload.repoUrl || restored.title);
+      setResult(payload.result || null);
+    } else if (payload && 'repoUrl' in payload) {
+      setRepoUrl(payload.repoUrl || restored.title);
+    } else {
+      setRepoUrl(restored.title);
+    }
+    setLastGitId(restored.id);
+  }, [consumeRestore]);
+
   const handleAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
 
     try {
-      const token = localStorage.getItem('greenops_token');
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
-
-      const response = await fetch(`${API_BASE}/analyze`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ url: repoUrl })
-      });
-
-      const rawText = await response.text();
-      const payload = rawText ? JSON.parse(rawText) : null;
-
-      if (!response.ok) {
-        throw new Error(payload?.error || payload?.message || `Erreur HTTP ${response.status}`);
-      }
+      const payload = await apiClient.post<GitAnalysisResult>('/git/analyze', { url: repoUrl });
 
       setResult(payload);
-      const aid = recordSearch({ module: 'GIT_CI', title: (payload?.owner || '') + '/' + (payload?.repo || payload?.repoName || 'Dépôt Git'), subtitle: String(payload?.totalEnergyKwh ?? 0) + ' kWh • ' + String(payload?.totalCo2Grams ?? 0) + ' gCO2eq', route: '/git-analyzer', payload });
+      const aid = recordSearch({ module: 'GIT_CI', title: (payload?.owner || '') + '/' + (payload?.repo || 'Dépôt Git'), subtitle: String(payload?.totalEnergyKwh ?? 0) + ' kWh • ' + String(payload?.totalCo2Grams ?? 0) + ' gCO2eq', route: '/git-analyzer', payload });
       setLastGitId(aid);
       await fetchHistory();
     } catch (err) {
@@ -125,10 +132,6 @@ export const GitAnalyzerPage: React.FC = () => {
       {/* En-tête du module */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 mb-2">
-            <GitBranch className="w-3.5 h-3.5" />
-            Module 2 — Analyseur CI/CD & Dépôts Publics
-          </div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
             Empreinte Carbone du Code & des Pipelines CI/CD
           </h1>
@@ -203,55 +206,60 @@ export const GitAnalyzerPage: React.FC = () => {
       {/* Résultats de l'analyse */}
       {result && (
         <div className="space-y-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/70 p-4">
-          <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
-            Enregistrer cette analyse dans vos favoris ou télécharger le résultat JSON.
-          </span>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                if (lastGitId) {
-                  toggleFavorite(lastGitId);
-                } else {
-                  const id = recordSearch({
-                    module: 'GIT_CI',
-                    title: repoUrl || 'Analyse Git & CI/CD',
-                    subtitle: 'Analyse CI/CD',
-                    route: '/git-analyzer',
-                    payload: { repoUrl },
-                    favorite: true,
-                  });
-                  setLastGitId(id);
-                }
-              }}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 cursor-pointer"
-            >
-              {items.find((i) => i.id === lastGitId)?.isFavorite ? 'Dans les favoris' : 'Ajouter aux favoris'}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (lastGitId) {
-                  downloadItem(lastGitId);
-                } else {
-                  const id = recordSearch({
-                    module: 'GIT_CI',
-                    title: repoUrl || 'Analyse Git & CI/CD',
-                    subtitle: 'Analyse CI/CD',
-                    route: '/git-analyzer',
-                    payload: { repoUrl },
-                  });
-                  setLastGitId(id);
-                  triggerJsonDownload('greenops-git-ci.json', { repoUrl });
-                }
-              }}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 cursor-pointer"
-            >
-              Télécharger
-            </button>
-          </div>
-        </div>
+          <Card className="p-4 border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs text-slate-600 dark:text-slate-300">
+              Dépôt analysé : <strong>{repoUrl}</strong>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={items.find((i) => i.id === lastGitId)?.isFavorite ? 'primary' : 'secondary'}
+                onClick={() => {
+                  if (lastGitId) {
+                    toggleFavorite(lastGitId);
+                  } else {
+                    const id = recordSearch({
+                      module: 'GIT_CI',
+                      title: repoUrl || 'Analyse Git & CI/CD',
+                      subtitle: 'Analyse CI/CD',
+                      route: '/git-analyzer',
+                      payload: { repoUrl, result },
+                      favorite: true,
+                    });
+                    setLastGitId(id);
+                  }
+                }}
+              >
+                <Star size={14} />
+                {items.find((i) => i.id === lastGitId)?.isFavorite ? 'Dans les favoris' : 'Ajouter aux favoris'}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  if (lastGitId) {
+                    downloadItem(lastGitId);
+                  } else {
+                    const id = recordSearch({
+                      module: 'GIT_CI',
+                      title: repoUrl || 'Analyse Git & CI/CD',
+                      subtitle: 'Analyse CI/CD',
+                      route: '/git-analyzer',
+                      payload: { repoUrl, result },
+                    });
+                    setLastGitId(id);
+                    triggerJsonDownload('greenops-git-ci.json', { repoUrl, result });
+                  }
+                }}
+              >
+                <Download size={14} />
+                Télécharger
+              </Button>
+            </div>
+          </Card>
+
           {/* Cartes KPI */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5">

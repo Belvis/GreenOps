@@ -1,4 +1,4 @@
-﻿import { Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Globe, GitBranch, Cloud, ArrowRight, ShieldCheck, Sun, Moon } from 'lucide-react';
 import { GreenOpsLogo } from '../../components/ui/GreenOpsLogo';
 import { Button } from '../../components/ui/Button';
@@ -6,7 +6,7 @@ import { Card } from '../../components/ui/Card';
 import { useApp } from '../../context/AppContext';
 
 export function LandingPage() {
-  const { darkMode, toggleDarkMode } = useApp();
+  const { darkMode, toggleDarkMode, isAuthenticated } = useApp();
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
@@ -20,12 +20,25 @@ export function LandingPage() {
             >
               {darkMode ? <Sun size={18} /> : <Moon size={18} />}
             </button>
-            <Link to="/login">
-              <Button variant="ghost">Se connecter</Button>
-            </Link>
-            <Link to="/register">
-              <Button variant="primary">Créer un compte</Button>
-            </Link>
+            {isAuthenticated ? (
+              <>
+                <Link to="/profile">
+                  <Button variant="ghost">Mon profil</Button>
+                </Link>
+                <Link to="/dashboard">
+                  <Button variant="primary">Tableau de bord</Button>
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link to="/login">
+                  <Button variant="ghost">Se connecter</Button>
+                </Link>
+                <Link to="/register">
+                  <Button variant="primary">Créer un compte</Button>
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </header>
@@ -43,16 +56,26 @@ export function LandingPage() {
             Auditez l'éco-conception de vos sites web, chiffrez l'énergie consommée par vos pipelines CI/CD et choisissez l'hébergement Cloud le plus décarboné conforme au RGPD.
           </p>
           <div className="flex flex-wrap justify-center gap-4 pt-4">
-            <Link to="/dashboard">
-              <Button size="lg">
-                Accéder à la plateforme <ArrowRight size={18} />
-              </Button>
-            </Link>
-            <Link to="/login">
-              <Button variant="secondary" size="lg">
-                Se connecter
-              </Button>
-            </Link>
+            {isAuthenticated ? (
+              <Link to="/dashboard">
+                <Button size="lg">
+                  Accéder à la plateforme <ArrowRight size={18} />
+                </Button>
+              </Link>
+            ) : (
+              <>
+                <Link to="/login">
+                  <Button size="lg">
+                    Se connecter <ArrowRight size={18} />
+                  </Button>
+                </Link>
+                <Link to="/register">
+                  <Button variant="secondary" size="lg">
+                    Créer un compte
+                  </Button>
+                </Link>
+              </>
+            )}
           </div>
         </section>
 

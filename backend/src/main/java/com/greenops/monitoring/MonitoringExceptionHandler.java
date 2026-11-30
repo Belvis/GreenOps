@@ -22,4 +22,12 @@ public class MonitoringExceptionHandler {
                 .findFirst().orElse("Requête invalide");
         return ResponseEntity.badRequest().body(Map.of("message", msg));
     }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<Map<String, String>> handleUnexpected(Exception ex) {
+        return ResponseEntity.status(503).body(Map.of(
+                "message",
+                "Service de surveillance/email indisponible : vérifiez SMTP et l'adresse destinataire"
+        ));
+    }
 }

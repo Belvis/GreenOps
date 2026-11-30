@@ -51,6 +51,9 @@ class CloudSimulatorControllerIntegrationTest {
     @MockitoBean
     private UserRepository userRepository;
 
+    @MockitoBean
+    private HostingLocationDetectorService hostingDetectorService;
+
     @Test
     void shouldSimulateAndReturnComparison() throws Exception {
         RegionSimulationResult fr = new RegionSimulationResult(

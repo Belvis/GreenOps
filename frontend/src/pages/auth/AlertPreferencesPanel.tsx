@@ -1,15 +1,9 @@
 import { useEffect, useState } from "react";
-import { Bell, Mail, Plus, Trash2 } from "lucide-react";
+import { Bell, Trash2 } from "lucide-react";
 import { Card } from "../../components/ui/Card";
 import { Button } from "../../components/ui/Button";
-import type { Subscription, TargetType } from "./monitoringApi";
-import {
-  createSubscription,
-  deleteSubscription,
-  listSubscriptions,
-  sendTestEmail,
-  updateSubscription,
-} from "./monitoringApi";
+import type { Subscription } from "./monitoringApi";
+import { deleteSubscription, listSubscriptions, updateSubscription } from "./monitoringApi";
 
 const inputClass =
   "rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 " +
@@ -20,27 +14,21 @@ export default function AlertPreferencesPanel() {
   const [subs, setSubs] = useState<Subscription[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
-
-  const [newType, setNewType] = useState<TargetType>("WEB");
-  const [newTarget, setNewTarget] = useState("");
-  const [newThreshold, setNewThreshold] = useState(10);
 
   const errorMessage = (e: unknown) =>
     e instanceof Error ? e.message : "Une erreur est survenue, réessayez.";
 
-  const refresh = async () => {
-    try {
-      setSubs(await listSubscriptions());
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    refresh();
+    const refresh = async () => {
+      try {
+        setSubs(await listSubscriptions());
+      } catch (e) {
+        setError(errorMessage(e));
+      } finally {
+        setLoading(false);
+      }
+    };
+    void refresh();
   }, []);
 
   const replace = (updated: Subscription) =>
@@ -76,45 +64,13 @@ export default function AlertPreferencesPanel() {
     }
   };
 
-  const handleAdd = async () => {
-    if (!newTarget.trim()) return;
-    setError(null);
-    try {
-      const created = await createSubscription({
-        targetType: newType,
-        targetId: newTarget.trim(),
-        thresholdDelta: newThreshold,
-      });
-      setSubs((prev) => [...prev, created]);
-      setNewTarget("");
-    } catch (e) {
-      setError(errorMessage(e));
-    }
-  };
-
-  const handleTestEmail = async () => {
-    setError(null);
-    setInfo(null);
-    try {
-      setInfo((await sendTestEmail()).message);
-    } catch (e) {
-      setError(errorMessage(e));
-    }
-  };
-
   return (
     <Card className="p-6 space-y-6">
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-2">
-          <Bell className="h-5 w-5 text-emerald-600 dark:text-emerald-500" />
-          <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-            Alertes de dérive par email
-          </h3>
-        </div>
-        <Button variant="secondary" onClick={handleTestEmail}>
-          <Mail className="h-4 w-4 mr-2 inline" />
-          Envoyer un email de test
-        </Button>
+      <div className="flex items-center gap-2">
+        <Bell className="h-5 w-5 text-emerald-600 dark:text-emerald-500" />
+        <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+          Ressources suivies et gestion des alertes
+        </h3>
       </div>
 
       {error && (
@@ -122,13 +78,12 @@ export default function AlertPreferencesPanel() {
           {error}
         </p>
       )}
-      {info && <p className="text-sm text-emerald-700 dark:text-emerald-400">{info}</p>}
 
       {loading ? (
         <p className="text-sm text-slate-500 dark:text-slate-400">Chargement…</p>
       ) : subs.length === 0 ? (
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Aucune ressource suivie pour le moment.
+          Aucune ressource suivie pour le moment. Utilisez la page Alertes Email pour suivre un site ou un dépôt.
         </p>
       ) : (
         <ul className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -157,7 +112,7 @@ export default function AlertPreferencesPanel() {
               <button
                 role="switch"
                 aria-checked={s.active}
-                aria-label={s.active ? "Désactiver l'alerte" : "Activer l'alerte"}
+                aria-label={s.active ? "Désactiver le suivi" : "Activer le suivi"}
                 onClick={() => handleToggle(s)}
                 className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
                   s.active ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-700"
@@ -177,45 +132,6 @@ export default function AlertPreferencesPanel() {
           ))}
         </ul>
       )}
-
-      <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-end gap-3 flex-wrap">
-        <label className="flex flex-col gap-1 text-sm text-slate-600 dark:text-slate-400">
-          Type
-          <select
-            value={newType}
-            onChange={(e) => setNewType(e.target.value as TargetType)}
-            className={inputClass}
-          >
-            <option value="WEB">Site web</option>
-            <option value="GIT">Dépôt Git</option>
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm text-slate-600 dark:text-slate-400 flex-1 min-w-[14rem]">
-          URL à suivre
-          <input
-            type="url"
-            value={newTarget}
-            onChange={(e) => setNewTarget(e.target.value)}
-            placeholder="https://exemple.fr"
-            className={inputClass}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm text-slate-600 dark:text-slate-400">
-          Seuil (%)
-          <input
-            type="number"
-            min={0.1}
-            step={0.5}
-            value={newThreshold}
-            onChange={(e) => setNewThreshold(Number(e.target.value))}
-            className={`${inputClass} w-24`}
-          />
-        </label>
-        <Button variant="primary" onClick={handleAdd}>
-          <Plus className="h-4 w-4 mr-1 inline" />
-          Suivre
-        </Button>
-      </div>
     </Card>
   );
 }

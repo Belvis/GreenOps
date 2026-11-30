@@ -1,5 +1,8 @@
-
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Download, Star, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Card } from '../../components/ui/Card';
+import { Button } from '../../components/ui/Button';
+import { apiClient } from '../../api/apiClient';
 import { useUserActivity, triggerJsonDownload } from '../../context/UserActivityContext';
 
 interface DomAnalysisResult {
@@ -51,12 +54,42 @@ interface WebAuditResult {
 }
 
 export function WebAuditPage() {
-  const { recordSearch, toggleFavorite, downloadItem, items } = useUserActivity();
+  const { recordSearch, toggleFavorite, downloadItem, consumeRestore, items } = useUserActivity();
   const [lastWebActivityId, setLastWebActivityId] = useState<string | null>(null);
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<WebAuditResult | null>(null);
+  const [recommendationIndex, setRecommendationIndex] = useState(0);
+
+  useEffect(() => {
+    const restored = consumeRestore('AUDIT_WEB');
+    if (!restored) {
+      return;
+    }
+
+    const payload = restored.payload as
+      | WebAuditResult
+      | { url?: string; report?: WebAuditResult }
+      | null;
+
+    if (payload && 'dom' in payload) {
+      setUrl(payload.dom.url);
+      setResult(payload);
+    } else if (payload && 'report' in payload && payload.report) {
+      setUrl(payload.url || payload.report.dom.url);
+      setResult(payload.report);
+    } else if (payload && 'url' in payload && payload.url) {
+      setUrl(payload.url);
+    } else {
+      setUrl(restored.title);
+    }
+    setLastWebActivityId(restored.id);
+  }, [consumeRestore]);
+
+  useEffect(() => {
+    setRecommendationIndex(0);
+  }, [result]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -81,35 +114,9 @@ export function WebAuditPage() {
     setLoading(true);
 
     try {
-      const token = localStorage.getItem('greenops_token');
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-      };
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
-
-      const response = await fetch(
-        'http://localhost:8080/api/web-audit/analyze',
-        {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            url: parsedUrl.toString(),
-          }),
-        }
-      );
-
-      const rawText = await response.text();
-      const data = rawText ? JSON.parse(rawText) : {};
-
-      if (!response.ok) {
-        throw new Error(
-          data.message || `Erreur du serveur (${response.status}).`
-        );
-      }
-
-      const typedResult = data as WebAuditResult;
+      const typedResult = await apiClient.post<WebAuditResult>('/web-audit/analyze', {
+        url: parsedUrl.toString(),
+      });
       setResult(typedResult);
       const webUrl = typedResult?.dom?.url || parsedUrl.toString();
       const ecoScore = typedResult?.ecoIndex?.score;
@@ -150,10 +157,6 @@ export function WebAuditPage() {
   return (
     <div className="space-y-8">
       <div>
-        <p className="text-sm font-medium text-emerald-600">
-          GREENOPS / MODULE 1
-        </p>
-
         <h1 className="mt-2 text-3xl font-bold text-slate-900 dark:text-white">
           Audit Web & EcoIndex
         </h1>
@@ -212,13 +215,15 @@ export function WebAuditPage() {
       {/* Résultats */}
               {result && (
         <div className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/70 p-4">
-            <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
-              Enregistrer cet audit dans vos favoris ou télécharger le résultat JSON.
-            </span>
+          <Card className="p-4 border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs text-slate-600 dark:text-slate-300">
+              Audit analysé : <strong>{result.dom.url}</strong>
+            </div>
             <div className="flex flex-wrap items-center gap-2">
-              <button
+              <Button
                 type="button"
+                size="sm"
+                variant={items.find((i) => i.id === lastWebActivityId)?.isFavorite ? 'primary' : 'secondary'}
                 onClick={() => {
                   if (lastWebActivityId) {
                     toggleFavorite(lastWebActivityId);
@@ -234,12 +239,14 @@ export function WebAuditPage() {
                     setLastWebActivityId(id);
                   }
                 }}
-                className="px-3 py-1.5 rounded-lg text-xs font-medium border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 cursor-pointer"
               >
+                <Star size={14} />
                 {items.find((i) => i.id === lastWebActivityId)?.isFavorite ? 'Dans les favoris' : 'Ajouter aux favoris'}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                size="sm"
+                variant="secondary"
                 onClick={() => {
                   if (lastWebActivityId) {
                     downloadItem(lastWebActivityId);
@@ -255,12 +262,12 @@ export function WebAuditPage() {
                     triggerJsonDownload('greenops-audit-web.json', result);
                   }
                 }}
-                className="px-3 py-1.5 rounded-lg text-xs font-medium border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 cursor-pointer"
               >
+                <Download size={14} />
                 Télécharger
-              </button>
+              </Button>
             </div>
-          </div>
+          </Card>
           <div>
             <h2 className="text-2xl font-bold text-slate-900 dark:text-white">
               Résultats de l'audit
@@ -396,25 +403,89 @@ export function WebAuditPage() {
                 </h4>
 
                 {result.lighthouse.recommendations.length > 0 ? (
-                  <div className="mt-3 space-y-3">
-                    {result.lighthouse.recommendations.map((recommendation) => (
-                      <div
-                        key={recommendation.id}
-                        className="rounded-lg border border-slate-200 p-4 dark:border-slate-700"
-                      >
-                        <p className="font-medium text-slate-900 dark:text-white">
-                          {recommendation.title}
-                        </p>
-                        <p className="mt-1 text-sm text-slate-500">
-                          {recommendation.description}
-                        </p>
-                        {recommendation.displayValue && (
-                          <p className="mt-2 text-sm text-amber-600">
-                            {recommendation.displayValue}
+                  <div className="mt-3">
+                    {(() => {
+                      const recommendations = result.lighthouse.recommendations;
+                      const safeIndex = recommendations.length
+                        ? Math.min(recommendationIndex, recommendations.length - 1)
+                        : 0;
+                      const recommendation = recommendations[safeIndex];
+
+                      const previousRecommendation = () => {
+                        setRecommendationIndex((current) =>
+                          (current - 1 + recommendations.length) % recommendations.length
+                        );
+                      };
+                      const nextRecommendation = () => {
+                        setRecommendationIndex((current) =>
+                          (current + 1) % recommendations.length
+                        );
+                      };
+
+                      return (
+                        <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-5 dark:border-slate-700 dark:bg-slate-800">
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-emerald-600">
+                                Recommandation {safeIndex + 1} / {recommendations.length}
+                              </p>
+                              <p className="mt-2 font-semibold text-slate-900 dark:text-white">
+                                {recommendation.title}
+                              </p>
+                            </div>
+                            {recommendation.displayValue && (
+                              <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                                {recommendation.displayValue}
+                              </span>
+                            )}
+                          </div>
+
+                          <p className="mt-3 line-clamp-4 text-sm leading-6 text-slate-600 dark:text-slate-300">
+                            {recommendation.description}
                           </p>
-                        )}
-                      </div>
-                    ))}
+
+                          <div className="mt-5 flex items-center justify-between gap-3">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              onClick={previousRecommendation}
+                              aria-label="Recommandation précédente"
+                            >
+                              <ChevronLeft size={16} />
+                              Précédente
+                            </Button>
+
+                            <div className="flex max-w-[180px] gap-1.5 overflow-hidden" aria-label="Navigation des recommandations">
+                              {recommendations.map((item, index) => (
+                                <button
+                                  key={item.id}
+                                  type="button"
+                                  aria-label={`Afficher la recommandation ${index + 1}`}
+                                  onClick={() => setRecommendationIndex(index)}
+                                  className={`h-2 rounded-full transition-all ${
+                                    index === safeIndex
+                                      ? 'w-5 bg-emerald-600'
+                                      : 'w-2 bg-slate-300 dark:bg-slate-600'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              onClick={nextRecommendation}
+                              aria-label="Recommandation suivante"
+                            >
+                              Suivante
+                              <ChevronRight size={16} />
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 ) : (
                   <p className="mt-2 text-sm text-slate-500">

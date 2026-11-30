@@ -17,14 +17,17 @@ export class CloudApiError extends Error {
     this.error = payload.error;
     this.timestamp = payload.timestamp;
   }
+}
 
-  get isValidationError(): boolean {
-    return this.status === 400;
-  }
-
-  get isServiceUnavailable(): boolean {
-    return this.status === 503;
-  }
+export interface HostingDetectionResult {
+  host: string;
+  ipAddress: string;
+  countryCode: string;
+  countryName: string;
+  provider: string;
+  mappedZoneCode: string;
+  detectionMethod: string;
+  detected: boolean;
 }
 
 export interface SimulatePayload {
@@ -34,6 +37,8 @@ export interface SimulatePayload {
   hoursPerDay: number;
   durationDays: number;
   strictRgpd?: boolean;
+  sourceUrl?: string;
+  currentZoneCode?: string;
 }
 
 export interface RegionSimulationResult {
@@ -53,10 +58,10 @@ export interface RegionSimulationResult {
 export interface SimulationComparisonResult {
   itPowerKw: number;
   averageCarbonGrams: number;
-  recommended: RegionSimulationResult;
-  deltaGrams: number;
-  deltaPercent: number;
-  results: RegionSimulationResult[];
+  recommendedRegion: RegionSimulationResult;
+  deltaCarbonGramsVsAverage: number;
+  deltaCarbonPercentVsAverage: number;
+  rankedRegions: RegionSimulationResult[];
 }
 
 export interface SaveFavoritePayload {
@@ -84,16 +89,42 @@ export interface CloudSimulation {
 
 const API_BASE = "/api/cloud";
 
+function authHeaders(contentType = false): Record<string, string> {
+  const headers: Record<string, string> = {};
+  const token = localStorage.getItem("greenops_token");
+  if (contentType) {
+    headers["Content-Type"] = "application/json";
+  }
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+  return headers;
+}
+
 async function parseError(response: Response): Promise<CloudApiError> {
-  try {
-    const data = (await response.json()) as Partial<ApiErrorResponse>;
+  if (response.status === 401) {
+    localStorage.removeItem("greenops_token");
+    localStorage.removeItem("greenops_user");
+    window.location.href = "/login";
     return new CloudApiError({
-      timestamp: data.timestamp ?? new Date().toISOString(),
-      status: data.status ?? response.status,
-      error: data.error ?? response.statusText,
-      message: data.message ?? `Erreur HTTP ${response.status}`,
+      timestamp: new Date().toISOString(),
+      status: 401,
+      error: "UNAUTHORIZED",
+      message: "Session expirée. Veuillez vous reconnecter.",
     });
-  } catch {
+  }
+  try {
+    const data = await readJson<Partial<ApiErrorResponse>>(response);
+    return new CloudApiError({
+      timestamp: data?.timestamp ?? new Date().toISOString(),
+      status: data?.status ?? response.status,
+      error: data?.error ?? response.statusText,
+      message: data?.message ?? `Erreur HTTP ${response.status}`,
+    });
+  } catch (error) {
+    if (error instanceof CloudApiError) {
+      return error;
+    }
     return new CloudApiError({
       timestamp: new Date().toISOString(),
       status: response.status,
@@ -103,44 +134,72 @@ async function parseError(response: Response): Promise<CloudApiError> {
   }
 }
 
+async function readJson<T>(response: Response): Promise<T> {
+  const text = await response.text();
+  if (!text) {
+    return null as T;
+  }
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new CloudApiError({
+      timestamp: new Date().toISOString(),
+      status: 502,
+      error: "BAD_GATEWAY",
+      message: "Le serveur a renvoyé une réponse non JSON. Vérifiez que le backend Spring Boot est démarré.",
+    });
+  }
+}
+
+export async function detectHostingLocation(url: string): Promise<HostingDetectionResult> {
+  const response = await fetch(`${API_BASE}/detect-hosting?url=${encodeURIComponent(url)}`, {
+    headers: authHeaders(),
+  });
+  if (!response.ok) {
+    throw await parseError(response);
+  }
+  return readJson<HostingDetectionResult>(response);
+}
+
 export async function runSimulation(payload: SimulatePayload): Promise<SimulationComparisonResult> {
   const response = await fetch(`${API_BASE}/simulate`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders(true),
     body: JSON.stringify(payload),
   });
   if (!response.ok) {
     throw await parseError(response);
   }
-  return (await response.json()) as SimulationComparisonResult;
+  return readJson<SimulationComparisonResult>(response);
 }
 
 export async function fetchFavorites(userId?: number): Promise<CloudSimulation[]> {
   const url = userId != null
     ? `${API_BASE}/favorites?userId=${encodeURIComponent(String(userId))}`
     : `${API_BASE}/favorites`;
-  const response = await fetch(url);
+  const response = await fetch(url, { headers: authHeaders() });
   if (!response.ok) {
     throw await parseError(response);
   }
-  return (await response.json()) as CloudSimulation[];
+  return readJson<CloudSimulation[]>(response);
 }
 
 export async function createFavorite(payload: SaveFavoritePayload): Promise<CloudSimulation> {
   const response = await fetch(`${API_BASE}/favorites`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders(true),
     body: JSON.stringify(payload),
   });
   if (!response.ok) {
     throw await parseError(response);
   }
-  return (await response.json()) as CloudSimulation;
+  return readJson<CloudSimulation>(response);
 }
 
 export async function deleteFavorite(id: number): Promise<void> {
   const response = await fetch(`${API_BASE}/favorites/${id}`, {
     method: "DELETE",
+    headers: authHeaders(),
   });
   if (!response.ok && response.status !== 404) {
     throw await parseError(response);

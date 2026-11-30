@@ -1,4 +1,3 @@
-
 package com.greenops.webaudit.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -31,7 +30,7 @@ class PageSpeedServiceTest {
                 .bindTo(builder)
                 .build();
 
-        service = new PageSpeedService(builder, "test-api-key");
+        service = new PageSpeedService(builder.build(), "test-api-key");
     }
 
     @Test
@@ -74,6 +73,9 @@ class PageSpeedServiceTest {
                                 ),
                                 org.hamcrest.Matchers.containsString(
                                         "category=SEO"
+                                ),
+                                org.hamcrest.Matchers.containsString(
+                                        "locale=fr"
                                 )
                         )
                 ))

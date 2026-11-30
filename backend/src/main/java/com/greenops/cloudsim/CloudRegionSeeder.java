@@ -19,6 +19,7 @@ public class CloudRegionSeeder implements CommandLineRunner {
                 new CloudRegion("FR", "France Central", "France", 1.25, GdprStatus.UE_RGPD, "Hébergement dans l'UE soumis au RGPD"),
                 new CloudRegion("DE", "Germany Central", "Germany", 1.22, GdprStatus.UE_RGPD, "Hébergement dans l'UE soumis au RGPD"),
                 new CloudRegion("SE", "Sweden North", "Sweden", 1.15, GdprStatus.UE_RGPD, "Hébergement dans l'UE soumis au RGPD, forte part hydroélectrique"),
+                new CloudRegion("IE", "Europe West (Ireland)", "Ireland", 1.19, GdprStatus.UE_RGPD, "Hébergement dans l'UE (Dublin) soumis au RGPD"),
                 new CloudRegion("CH", "Switzerland North", "Switzerland", 1.18, GdprStatus.ADEQUAT, "Décision d'adéquation RGPD de la Commission européenne"),
                 new CloudRegion("US-EAST-1", "US East (N. Virginia)", "United States", 1.20, GdprStatus.HORS_UE_CLOUD_ACT, "Hors UE, exposé au US CLOUD Act et transferts encadrés")
         );

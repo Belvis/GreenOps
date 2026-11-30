@@ -8,4 +8,5 @@ public interface MonitoringSubscriptionRepository extends JpaRepository<Monitori
     List<MonitoringSubscription> findByUserId(Long userId);
     List<MonitoringSubscription> findByActiveTrue();
     Optional<MonitoringSubscription> findByIdAndUserId(Long id, Long userId);
+    boolean existsByUserIdAndTargetTypeAndTargetId(Long userId, TargetType targetType, String targetId);
 }

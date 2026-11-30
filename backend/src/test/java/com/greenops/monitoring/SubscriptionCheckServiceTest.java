@@ -19,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class SubscriptionCheckServiceTest {
 
     @Mock MonitoringSubscriptionRepository repository;
+    @Mock MonitoringAlertEventRepository alertEventRepository;
     @Mock UserRepository userRepository;
     @Mock MetricProvider provider;
     @Mock EmailNotificationService notificationService;
@@ -28,8 +29,8 @@ class SubscriptionCheckServiceTest {
     @BeforeEach
     void setUp() {
         when(provider.supports()).thenReturn(TargetType.WEB);
-        service = new SubscriptionCheckService(repository, userRepository, List.of(provider),
-                new DeltaDetectionService(), notificationService);
+        service = new SubscriptionCheckService(repository, alertEventRepository, userRepository,
+                List.of(provider), new DeltaDetectionService(), notificationService);
     }
 
     private MonitoringSubscription sub(Double lastScore) {
@@ -69,6 +70,7 @@ class SubscriptionCheckServiceTest {
         service.check(1L);
 
         verify(notificationService).sendDriftAlert(eq("a@b.fr"), eq(s), eq(80.0), eq(60.0), any());
+        verify(alertEventRepository).save(any(MonitoringAlertEvent.class));
         assertEquals(60.0, s.getLastScore());
     }
 
@@ -82,6 +84,7 @@ class SubscriptionCheckServiceTest {
         service.check(1L);
 
         verifyNoInteractions(notificationService);
+        verifyNoInteractions(alertEventRepository);
         verify(repository).save(s);
     }
 

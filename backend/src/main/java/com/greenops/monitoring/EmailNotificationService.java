@@ -1,8 +1,11 @@
 package com.greenops.monitoring;
 
+import com.greenops.auth.ApiException;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
@@ -30,11 +33,38 @@ public class EmailNotificationService {
             helper.setText(html, true);
             mailSender.send(message);
         } catch (MessagingException e) {
-            throw new IllegalStateException("Échec de l'envoi de l'email à " + to, e);
+            throw new ApiException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Erreur SMTP lors de l'envoi de l'email à " + to,
+                    e
+            );
+        } catch (MailException e) {
+            throw new ApiException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Erreur SMTP lors de l'envoi de l'email à " + to,
+                    e
+            );
+        } catch (Exception e) {
+            throw new ApiException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Service email indisponible : vérifiez la configuration SMTP et l'adresse destinataire",
+                    e
+            );
         }
     }
 
     public void sendTestEmail(String to) {
+        String recipient = to == null ? "" : to.trim().toLowerCase();
+        if (recipient.isBlank()
+                || recipient.endsWith(".local")
+                || recipient.endsWith(".invalid")
+                || recipient.contains("@example.")) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "Adresse email fictive ou invalide : utilisez une adresse réelle pour recevoir le test",
+                    new IllegalArgumentException("Recipient non délivrable")
+            );
+        }
         String html = """
             <div style="font-family:Inter,Arial,sans-serif;color:#0F172A">
               <h2 style="color:#059669">GreenOps</h2>

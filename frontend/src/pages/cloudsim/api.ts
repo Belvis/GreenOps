@@ -1,48 +1,44 @@
+import {
+  createFavorite,
+  deleteFavorite,
+  detectHostingLocation,
+  fetchFavorites,
+  runSimulation,
+} from "../../api/cloudSimApi";
+import type { CloudRegion } from "./types";
+
+export {
+  CloudApiError,
+  deleteFavorite,
+  detectHostingLocation,
+  fetchFavorites,
+  runSimulation,
+} from "../../api/cloudSimApi";
 export type {
   ApiErrorResponse,
   CloudSimulation,
+  HostingDetectionResult,
   RegionSimulationResult,
   SaveFavoritePayload,
   SimulatePayload,
   SimulationComparisonResult,
 } from "../../api/cloudSimApi";
-export {
-  CloudApiError,
-  createFavorite as saveFavorite,
-  deleteFavorite,
-  fetchFavorites,
-  runSimulation,
-} from "../../api/cloudSimApi";
-import type { ApiErrorResponse } from "../../api/cloudSimApi";
-import { CloudApiError } from "../../api/cloudSimApi";
-import type { CloudRegion, GdprStatus } from "./types";
 
-const API_BASE = "/api/cloud";
+export const saveFavorite = createFavorite;
 
-async function parseApiError(response: Response): Promise<CloudApiError> {
-  try {
-    const data = (await response.json()) as Partial<ApiErrorResponse>;
-    return new CloudApiError({
-      timestamp: data.timestamp ?? new Date().toISOString(),
-      status: data.status ?? response.status,
-      error: data.error ?? response.statusText,
-      message: data.message ?? `Erreur HTTP ${response.status}`,
-    });
-  } catch {
-    return new CloudApiError({
-      timestamp: new Date().toISOString(),
-      status: response.status,
-      error: response.statusText,
-      message: `Erreur HTTP ${response.status}`,
-    });
+export async function fetchRegions(): Promise<CloudRegion[]> {
+  const token = localStorage.getItem("greenops_token");
+  const response = await fetch("/api/cloud/regions", {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (response.status === 401) {
+    localStorage.removeItem("greenops_token");
+    localStorage.removeItem("greenops_user");
+    window.location.href = "/login";
+    throw new Error("Session expirée. Veuillez vous reconnecter.");
   }
-}
-
-export async function fetchRegions(gdprStatus?: GdprStatus): Promise<CloudRegion[]> {
-  const query = gdprStatus ? `?gdprStatus=${encodeURIComponent(gdprStatus)}` : "";
-  const response = await fetch(`${API_BASE}/regions${query}`);
   if (!response.ok) {
-    throw await parseApiError(response);
+    throw new Error(`Erreur HTTP ${response.status} lors du chargement des régions`);
   }
   return (await response.json()) as CloudRegion[];
 }

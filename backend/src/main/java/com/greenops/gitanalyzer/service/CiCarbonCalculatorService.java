@@ -1,9 +1,12 @@
 package com.greenops.gitanalyzer.service;
 
+import com.greenops.admin.SystemCoefficient;
+import com.greenops.admin.SystemCoefficientRepository;
 import com.greenops.gitanalyzer.dto.CiRunEnrichedDto;
 import com.greenops.gitanalyzer.dto.CiRunRawData;
 import com.greenops.gitanalyzer.dto.GitAnalysisResultDto;
 import com.greenops.gitanalyzer.parser.ParsedGitUrl;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -19,14 +22,36 @@ public class CiCarbonCalculatorService {
     public static final double POWER_WINDOWS_KW = 0.22;
     public static final double POWER_MACOS_KW = 0.30;
 
+    private final SystemCoefficientRepository coefficientRepository;
+
+    public CiCarbonCalculatorService() {
+        this(null);
+    }
+
+    @Autowired
+    public CiCarbonCalculatorService(SystemCoefficientRepository coefficientRepository) {
+        this.coefficientRepository = coefficientRepository;
+    }
+
+    private double resolveCoefficient(String key, double fallback) {
+        if (coefficientRepository == null) {
+            return fallback;
+        }
+        return coefficientRepository.findByParamKey(key)
+                .map(SystemCoefficient::getParamValue)
+                .filter(v -> v != null && v > 0)
+                .orElse(fallback);
+    }
+
     public double resolveRunnerPowerKw(String runnerOs) {
+        double linuxPower = resolveCoefficient("RUNNER_POWER_LINUX_KW", POWER_LINUX_KW);
         if (runnerOs == null) {
-            return POWER_LINUX_KW;
+            return linuxPower;
         }
         return switch (runnerOs.toUpperCase()) {
             case "MACOS" -> POWER_MACOS_KW;
             case "WINDOWS" -> POWER_WINDOWS_KW;
-            default -> POWER_LINUX_KW;
+            default -> linuxPower;
         };
     }
 
@@ -44,6 +69,9 @@ public class CiCarbonCalculatorService {
     }
 
     public GitAnalysisResultDto evaluateRepository(ParsedGitUrl parsedUrl, List<CiRunRawData> rawRuns) {
+        double pue = resolveCoefficient("DEFAULT_PUE", DEFAULT_PUE);
+        double carbonIntensity = resolveCoefficient("CARBON_INTENSITY_CI_AVG", DEFAULT_CARBON_INTENSITY_G_PER_KWH);
+
         List<CiRunEnrichedDto> enrichedRuns = new ArrayList<>();
         long totalDuration = 0;
         double totalEnergy = 0.0;
@@ -52,8 +80,8 @@ public class CiCarbonCalculatorService {
         boolean hasHeavyOsRunner = false;
 
         for (CiRunRawData raw : rawRuns) {
-            double energy = calculateEnergyKwh(raw.durationSeconds(), raw.runnerOs(), DEFAULT_PUE);
-            double co2 = calculateCo2Grams(energy, DEFAULT_CARBON_INTENSITY_G_PER_KWH);
+            double energy = calculateEnergyKwh(raw.durationSeconds(), raw.runnerOs(), pue);
+            double co2 = calculateCo2Grams(energy, carbonIntensity);
 
             totalDuration += raw.durationSeconds();
             totalEnergy += energy;
