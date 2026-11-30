@@ -44,7 +44,7 @@ export function ForgotPasswordPage() {
           <div className="text-center space-y-1">
             <h1 className="text-2xl font-bold">Mot de passe oublié</h1>
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Recevez un lien sécurisé valable 15 minutes par email
+              Recevez un lien sécurisé valable 30 minutes par email
             </p>
           </div>
 

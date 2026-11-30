@@ -8,5 +8,7 @@ import java.util.Optional;
 
 public interface GitRepositoryJpaRepository extends JpaRepository<GitRepository, Long> {
     Optional<GitRepository> findByNormalizedUrl(String normalizedUrl);
+    Optional<GitRepository> findByUserIdAndNormalizedUrl(Long userId, String normalizedUrl);
     List<GitRepository> findAllByOrderByLastAnalyzedAtDesc();
+    List<GitRepository> findByUserIdOrderByLastAnalyzedAtDesc(Long userId);
 }

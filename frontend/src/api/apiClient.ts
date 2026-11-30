@@ -1,4 +1,4 @@
-const API_BASE_URL = 'http://localhost:8080/api';
+const API_BASE_URL = '/api';
 
 export interface ApiRequestOptions extends RequestInit {
   skipAuth?: boolean;
@@ -30,7 +30,14 @@ export async function apiRequest<T>(endpoint: string, options: ApiRequestOptions
   }
 
   const rawText = await response.text();
-  const data = rawText ? JSON.parse(rawText) : null;
+  let data: any = null;
+  if (rawText) {
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      throw new Error(`Réponse non JSON du serveur (${response.status}). Vérifiez que l'API est démarrée sur http://localhost:8080.`);
+    }
+  }
 
   if (!response.ok) {
     throw new Error(data?.error || data?.message || `Erreur HTTP ${response.status} (réponse vide)`);

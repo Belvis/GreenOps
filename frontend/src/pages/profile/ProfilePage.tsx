@@ -16,6 +16,7 @@ import { Button } from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/Badges';
 import { useApp, type UserRole } from '../../context/AppContext';
 import { useUserActivity, type ActivityItem, type ActivityModule } from '../../context/UserActivityContext';
+import AlertPreferencesPanel from '../auth/AlertPreferencesPanel';
 
 const ROLE_LABELS: Record<UserRole, string> = {
   ROLE_USER: 'Profil Découverte',
@@ -29,6 +30,9 @@ const MODULE_LABELS: Record<ActivityModule, string> = {
   AUDIT_WEB: 'Audit Web & EcoIndex',
   GIT_CI: 'Analyse Git & CI/CD',
   CLOUD_SIM: 'Simulateur Cloud & RGPD',
+  WEB_AUDIT: 'Audit Web & EcoIndex',
+  GIT_ANALYZER: 'Analyse Git & CI/CD',
+  ALERTS: 'Alertes',
 };
 
 type TabFilter = 'ALL' | 'RECENT' | 'FAVORITES' | 'DOWNLOADED';
@@ -41,6 +45,7 @@ export function ProfilePage() {
     downloadedItems,
     toggleFavorite,
     downloadItem,
+    openInWorkspace,
     removeItem,
   } = useUserActivity();
   const navigate = useNavigate();
@@ -61,7 +66,17 @@ export function ProfilePage() {
       : recentItems;
 
   const filteredList =
-    moduleFilter === 'ALL' ? baseList : baseList.filter((item) => item.module === moduleFilter);
+    moduleFilter === 'ALL'
+      ? baseList
+      : baseList.filter((item) => {
+          if (moduleFilter === 'AUDIT_WEB') {
+            return item.module === 'AUDIT_WEB' || item.module === 'WEB_AUDIT';
+          }
+          if (moduleFilter === 'GIT_CI') {
+            return item.module === 'GIT_CI' || item.module === 'GIT_ANALYZER';
+          }
+          return item.module === moduleFilter;
+        });
 
   return (
     <div className="space-y-8">
@@ -113,6 +128,8 @@ export function ProfilePage() {
         </div>
       </Card>
 
+      {role !== 'ROLE_USER' && <AlertPreferencesPanel />}
+
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div className="flex flex-wrap gap-2">
           <Button
@@ -154,13 +171,14 @@ export function ProfilePage() {
           <option value="AUDIT_WEB">Audit Web & EcoIndex</option>
           <option value="GIT_CI">Analyse Git & CI/CD</option>
           <option value="CLOUD_SIM">Simulateur Cloud & RGPD</option>
+          <option value="ALERTS">Alertes & Surveillance</option>
         </select>
       </div>
 
       <div className="space-y-3">
         {filteredList.length === 0 ? (
           <Card className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
-            Aucun élément enregistré dans cette section pour le moment. Lancez un audit ou une analyse dans un module puis cliquez sur <strong>Favori</strong> ou <strong>Télécharger</strong>.
+            Aucune consultation enregistrée pour le moment. Vos audits web, analyses Git, simulations cloud et suivis d'alertes apparaîtront ici dès que vous les aurez effectués.
           </Card>
         ) : (
           filteredList.map((item) => (
@@ -200,10 +218,13 @@ export function ProfilePage() {
                 <Button
                   size="sm"
                   variant="secondary"
-                  onClick={() => navigate(item.route)}
+                  onClick={() => {
+                    openInWorkspace(item);
+                    navigate(item.route);
+                  }}
                 >
                   <ExternalLink size={14} />
-                  Ouvrir
+                  Ouvrir dans mon espace
                 </Button>
 
                 <Button

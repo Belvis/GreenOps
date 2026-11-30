@@ -1,4 +1,3 @@
-
 package com.greenops.webaudit.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -129,6 +128,24 @@ public class JsoupAnalysisService {
 
             lighthouseStatus = "UNAVAILABLE";
             lighthouseError = exception.getMessage();
+
+            int estimatedRequests = Math.max(
+                    1,
+                    dom.totalImages() + dom.cssFiles() + dom.scripts()
+            );
+            double estimatedPageSizeKb = dom.htmlSizeBytes() / 1024.0;
+            EcoIndexCalculator.EcoIndexResult fallback =
+                    ecoIndexCalculator.calculate(
+                            dom.totalElements(),
+                            estimatedRequests,
+                            estimatedPageSizeKb
+                    );
+            ecoIndex = new WebAuditResult.EcoIndexResult(
+                    fallback.score(),
+                    fallback.grade(),
+                    fallback.co2Grams(),
+                    fallback.waterCl()
+            );
         }
 
         return new WebAuditResult(

@@ -11,17 +11,10 @@ import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
 import { DashboardPage } from './pages/dashboard/DashboardPage';
 import { WebAuditPage } from './pages/webaudit/WebAuditPage';
 import { GitAnalyzerPage } from './pages/gitanalyzer/GitAnalyzerPage';
+import { CloudSimulatorPage } from './pages/cloudsim/CloudSimulatorPage';
 import { AdminConsolePage } from './pages/admin/AdminConsolePage';
 import { ProfilePage } from './pages/profile/ProfilePage';
-
-function PlaceholderPage({ title, owner }: { title: string; owner: string }) {
-  return (
-    <div className="p-8 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-2">
-      <h2 className="text-xl font-bold">{title}</h2>
-      <p className="text-sm text-slate-500">Module en cours d'int\u00e9gration ({owner})</p>
-    </div>
-  );
-}
+import { AlertsPage } from './pages/AlertsPage';
 
 export function App() {
   return (
@@ -57,13 +50,21 @@ export function App() {
                 path="/cloud-simulator"
                 element={
                   <ProtectedRoute allowedRoles={['ROLE_INFRA', 'ROLE_RSE', 'ROLE_ADMIN']}>
-                    <PlaceholderPage title="Module 3 : Simulateur Cloud & RGPD" owner="PINEAU Faizi" />
+                    <CloudSimulatorPage />
                   </ProtectedRoute>
                 }
               />
               <Route
                 path="/notifications"
-                element={<PlaceholderPage title="Module 4 : Alertes Email & Cron" owner="RAMALINGAME Shiamamadanki" />}
+                element={<Navigate to="/alerts" replace />}
+              />
+              <Route
+                path="/alerts"
+                element={
+                  <ProtectedRoute allowedRoles={['ROLE_DEV', 'ROLE_INFRA', 'ROLE_RSE', 'ROLE_ADMIN']}>
+                    <AlertsPage />
+                  </ProtectedRoute>
+                }
               />
               <Route
                 path="/admin"

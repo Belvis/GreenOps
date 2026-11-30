@@ -1,4 +1,3 @@
-
 package com.greenops.webaudit.service;
 
 import com.greenops.webaudit.dto.DomAnalysisResult;
@@ -12,6 +11,8 @@ import java.net.URI;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
@@ -35,6 +36,13 @@ class JsoupAnalysisServiceTest {
                 .thenThrow(
                         new IllegalStateException("PageSpeed indisponible")
                 );
+        EcoIndexCalculator realCalculator = new EcoIndexCalculator();
+        lenient().when(ecoIndexCalculator.calculate(anyInt(), anyInt(), anyDouble()))
+                .thenAnswer(invocation -> realCalculator.calculate(
+                        invocation.getArgument(0),
+                        invocation.getArgument(1),
+                        invocation.getArgument(2)
+                ));
 
         service = new JsoupAnalysisService(
                 webPageFetcher,
@@ -82,7 +90,7 @@ class JsoupAnalysisServiceTest {
         assertEquals(html.getBytes().length, dom.htmlSizeBytes());
 
         assertNull(result.lighthouse());
-        assertNull(result.ecoIndex());
+        assertNotNull(result.ecoIndex());
         assertEquals("UNAVAILABLE", result.lighthouseStatus());
         assertEquals(
                 "PageSpeed indisponible",
@@ -217,6 +225,6 @@ class JsoupAnalysisServiceTest {
 
         assertTrue(result.dom().totalElements() > 0);
         assertEquals("UNAVAILABLE", result.lighthouseStatus());
-        assertNull(result.ecoIndex());
+        assertNotNull(result.ecoIndex());
     }
 }

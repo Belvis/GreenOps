@@ -8,12 +8,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "git_repositories")
+@Table(
+        name = "git_repositories",
+        uniqueConstraints = @UniqueConstraint(columnNames = {"user_id", "normalized_url"})
+)
 public class GitRepository {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(name = "user_id")
+    private Long userId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -25,7 +31,7 @@ public class GitRepository {
     @Column(nullable = false, length = 120)
     private String repoName;
 
-    @Column(name = "normalized_url", nullable = false, unique = true, length = 255)
+    @Column(name = "normalized_url", nullable = false, length = 255)
     private String normalizedUrl;
 
     @Column(name = "total_energy_kwh", nullable = false)
@@ -49,6 +55,8 @@ public class GitRepository {
     public GitRepository() {}
 
     public Long getId() { return id; }
+    public Long getUserId() { return userId; }
+    public void setUserId(Long userId) { this.userId = userId; }
     public GitProvider getProvider() { return provider; }
     public void setProvider(GitProvider provider) { this.provider = provider; }
     public String getOwner() { return owner; }

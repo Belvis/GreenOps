@@ -1,105 +1,144 @@
-﻿import { Link } from 'react-router-dom';
-import { Globe, GitBranch, Cloud, Lock, ArrowUpRight } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Activity, ArrowRight, Bell, Cloud, Globe, GitBranch, Lock, CheckCircle2 } from 'lucide-react';
 import { Card } from '../../components/ui/Card';
-import { EcoGradeBadge, StatusBadge } from '../../components/ui/Badges';
+import { Button } from '../../components/ui/Button';
 import { useApp } from '../../context/AppContext';
+import { useUserActivity } from '../../context/UserActivityContext';
 
 export function DashboardPage() {
+  const navigate = useNavigate();
   const { role } = useApp();
+  const { lastActivity, openInWorkspace } = useUserActivity();
+
   const isDev = ['ROLE_DEV', 'ROLE_ADMIN'].includes(role);
   const isInfra = ['ROLE_INFRA', 'ROLE_RSE', 'ROLE_ADMIN'].includes(role);
+  const isAdvanced = role !== 'ROLE_USER';
+
+  const modules = [
+    {
+      id: 'web-audit',
+      title: 'Audit Web & Empreinte',
+      description: 'Évaluez le poids des pages, les requêtes réseau et l’empreinte carbone d’un site.',
+      route: '/audit-web',
+      icon: <Globe size={20} />,
+      available: true,
+      accessLabel: `Accessible — Profil ${role}`,
+      accentClass: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
+    },
+    {
+      id: 'git-analyzer',
+      title: 'Analyseur Git & CI/CD',
+      description: 'Inspectez les dépôts, workflows et pipelines pour identifier les leviers de sobriété.',
+      route: '/git-analyzer',
+      icon: <GitBranch size={20} />,
+      available: isDev,
+      accessLabel: isDev ? `Accessible — Profil ${role}` : 'Rôle requis : Développeur',
+      accentClass: 'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300',
+    },
+    {
+      id: 'cloud-sim',
+      title: 'Simulateur Cloud & RGPD',
+      description: 'Comparez les régions d’hébergement selon le carbone et la conformité RGPD.',
+      route: '/cloud-simulator',
+      icon: <Cloud size={20} />,
+      available: isInfra,
+      accessLabel: isInfra ? `Accessible — Profil ${role}` : 'Rôle requis : Ingénieur Infra',
+      accentClass: 'bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300',
+    },
+    {
+      id: 'alerts',
+      title: 'Alertes & Seuils',
+      description: 'Suivez les dépassements de seuils carbone et les alertes d’exploitation.',
+      route: '/alerts',
+      icon: <Bell size={20} />,
+      available: isAdvanced,
+      accessLabel: isAdvanced ? `Accessible — Profil ${role}` : 'Rôle requis : Compte Avancé',
+      accentClass: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
+    },
+  ];
 
   return (
     <div className="space-y-8">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Tableau de bord GreenOps</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Vue d'ensemble de votre empreinte environnementale logicielle et accès aux modules selon vos habilitations.
+          Vue d’ensemble de votre dernière consultation ou de la plateforme, avec accès selon votre profil.
         </p>
       </div>
 
-      {/* CARTES KPI DE SYNTHÈSE */}
-      <div className="grid sm:grid-cols-3 gap-6">
-        <Card className="p-6 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-slate-500 uppercase">Dernier Audit Web</p>
-            <p className="text-2xl font-bold mt-1">78 / 100</p>
-            <p className="text-xs text-emerald-600 mt-1">1.44 gCO₂eq / visite</p>
+      <Card className="p-6 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
+            <Activity size={15} />
+            Vue d’ensemble
           </div>
-          <EcoGradeBadge grade="B" />
-        </Card>
-
-        <Card className="p-6">
-          <p className="text-xs font-medium text-slate-500 uppercase">Énergie CI/CD Cumulée</p>
-          <p className="text-2xl font-bold mt-1">4.28 kWh</p>
-          <p className="text-xs text-slate-500 mt-1">Sur 12 workflows analysés</p>
-        </Card>
-
-        <Card className="p-6">
-          <p className="text-xs font-medium text-slate-500 uppercase">Région Cloud Optimale</p>
-          <p className="text-2xl font-bold mt-1">France (FR)</p>
-          <div className="mt-1">
-            <StatusBadge type="gdpr" label="Conforme RGPD • 32 gCO₂/kWh" />
-          </div>
-        </Card>
-      </div>
-
-      {/* RACCOURCIS VERS LES MODULES (AVEC VERROUILLAGE VISUEL SELON RÔLE) */}
-      <div>
-        <h2 className="text-lg font-bold mb-4">Modules d'évaluation</h2>
-        <div className="grid md:grid-cols-3 gap-6">
-          <Link to="/audit-web">
-            <Card className="p-6 hover:border-emerald-500 transition-colors h-full flex flex-col justify-between">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <Globe className="text-emerald-600" size={22} />
-                  <ArrowUpRight size={18} className="text-slate-400" />
-                </div>
-                <h3 className="font-bold">Module 1 : Audit Web</h3>
-                <p className="text-xs text-slate-500">Analyser une URL publique (EcoIndex, Green Web, Lighthouse).</p>
-              </div>
-              <div className="pt-4">
-                <StatusBadge type="green" label="Accessible" />
-              </div>
-            </Card>
-          </Link>
-
-          <Card className={isDev ? "p-6 h-full flex flex-col justify-between hover:border-emerald-500" : "p-6 h-full flex flex-col justify-between opacity-60"}>
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <GitBranch className="text-emerald-600" size={22} />
-                {isDev ? <ArrowUpRight size={18} className="text-slate-400" /> : <Lock size={16} />}
-              </div>
-              <h3 className="font-bold">Module 2 : Analyse Git & CI/CD</h3>
-              <p className="text-xs text-slate-500">Chiffrer l'énergie des pipelines publics GitHub / GitLab.</p>
-            </div>
-            <div className="pt-4">
-              {isDev ? (
-                <Link to="/git-analyzer"><StatusBadge type="green" label="Ouvrir le module" /></Link>
-              ) : (
-                <StatusBadge type="warning" label="Rôle requis : Développeur" />
-              )}
-            </div>
-          </Card>
-
-          <Card className={isInfra ? "p-6 h-full flex flex-col justify-between hover:border-emerald-500" : "p-6 h-full flex flex-col justify-between opacity-60"}>
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <Cloud className="text-emerald-600" size={22} />
-                {isInfra ? <ArrowUpRight size={18} className="text-slate-400" /> : <Lock size={16} />}
-              </div>
-              <h3 className="font-bold">Module 3 : Simulateur Cloud</h3>
-              <p className="text-xs text-slate-500">Arbitrage empreinte carbone (Electricity Maps) et RGPD.</p>
-            </div>
-            <div className="pt-4">
-              {isInfra ? (
-                <Link to="/cloud-simulator"><StatusBadge type="green" label="Ouvrir le module" /></Link>
-              ) : (
-                <StatusBadge type="warning" label="Rôle requis : Ingénieur Infra" />
-              )}
-            </div>
-          </Card>
+          <span className="text-xs text-slate-400">
+            {lastActivity ? 'Dernière consultation du profil' : 'Aucune recherche effectuée'}
+          </span>
         </div>
+
+        {lastActivity ? (
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <div className="text-lg font-bold truncate">{lastActivity.title}</div>
+              <p className="text-sm text-slate-600 dark:text-slate-300">{lastActivity.subtitle}</p>
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                openInWorkspace(lastActivity);
+                navigate(lastActivity.route);
+              }}
+            >
+              Reprendre <ArrowRight size={14} />
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-1">
+            <div className="text-base font-semibold text-slate-800 dark:text-slate-200">
+              Aucune recherche effectuée pour le moment
+            </div>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Lancez une première analyse dans un des modules ci-dessous pour afficher votre dernière consultation ici.
+            </p>
+          </div>
+        )}
+      </Card>
+
+      <div className="grid sm:grid-cols-2 gap-5">
+        {modules.map((mod) => (
+          <Card key={mod.id} className="p-6 flex flex-col justify-between gap-4">
+            <div className="space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className={`p-2.5 rounded-xl ${mod.accentClass}`}>{mod.icon}</div>
+                <button
+                  type="button"
+                  aria-label={`Ouvrir ${mod.title}`}
+                  disabled={!mod.available}
+                  onClick={() => mod.available && navigate(mod.route)}
+                  className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {mod.available ? <ArrowRight size={18} /> : <Lock size={18} />}
+                </button>
+              </div>
+
+              <div>
+                <h2 className="text-base font-bold">{mod.title}</h2>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{mod.description}</p>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+              {mod.available ? (
+                <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />
+              ) : (
+                <Lock size={14} className="text-amber-600 shrink-0" />
+              )}
+              <span>{mod.accessLabel}</span>
+            </div>
+          </Card>
+        ))}
       </div>
     </div>
   );

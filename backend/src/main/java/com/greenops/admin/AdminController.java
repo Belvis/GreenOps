@@ -5,6 +5,7 @@ import com.greenops.auth.User;
 import com.greenops.auth.UserRepository;
 import com.greenops.auth.UserStatus;
 import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -18,10 +19,20 @@ public class AdminController {
 
     private final UserRepository userRepository;
     private final SystemCoefficientRepository coefficientRepository;
+    private final ApiUsageTracker apiUsageTracker;
 
     public AdminController(UserRepository userRepository, SystemCoefficientRepository coefficientRepository) {
+        this(userRepository, coefficientRepository, new ApiUsageTracker());
+    }
+
+    @Autowired
+    public AdminController(
+            UserRepository userRepository,
+            SystemCoefficientRepository coefficientRepository,
+            ApiUsageTracker apiUsageTracker) {
         this.userRepository = userRepository;
         this.coefficientRepository = coefficientRepository;
+        this.apiUsageTracker = apiUsageTracker;
     }
 
     @PostConstruct
@@ -29,7 +40,7 @@ public class AdminController {
         if (coefficientRepository.count() == 0) {
             coefficientRepository.saveAll(List.of(
                     new SystemCoefficient("DEFAULT_PUE", 1.20, "ratio", "PUE moyen des datacenters CI/CD"),
-                    new SystemCoefficient("RUNNER_POWER_LINUX_KW", 0.025, "kW", "Puissance électrique d'un runner Linux 2-vCPU"),
+                    new SystemCoefficient("RUNNER_POWER_LINUX_KW", 0.15, "kW", "Puissance électrique d'un runner Linux"),
                     new SystemCoefficient("CARBON_INTENSITY_CI_AVG", 300.0, "gCO2eq/kWh", "Intensité carbone moyenne des runners hébergés")
             ));
         }
@@ -75,9 +86,18 @@ public class AdminController {
     @PreAuthorize("hasRole('ADMIN')")
     public List<?> getApiQuotas() {
         return List.of(
-                Map.of("provider", "Google PageSpeed Insights", "usedToday", 14, "dailyLimit", 25000),
-                Map.of("provider", "The Green Web Foundation", "usedToday", 22, "dailyLimit", 10000),
-                Map.of("provider", "Electricity Maps API", "usedToday", 38, "dailyLimit", 5000)
+                quotaEntry(ApiUsageTracker.PROVIDER_PAGESPEED),
+                quotaEntry(ApiUsageTracker.PROVIDER_GIT),
+                quotaEntry(ApiUsageTracker.PROVIDER_ELECTRICITY_MAPS),
+                quotaEntry(ApiUsageTracker.PROVIDER_RIPE)
+        );
+    }
+
+    private Map<String, Object> quotaEntry(String provider) {
+        return Map.of(
+                "provider", provider,
+                "usedToday", apiUsageTracker.getUsedToday(provider),
+                "dailyLimit", apiUsageTracker.getDailyLimit(provider)
         );
     }
 
